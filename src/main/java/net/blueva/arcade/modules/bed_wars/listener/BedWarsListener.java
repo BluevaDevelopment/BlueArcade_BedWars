@@ -33,6 +33,8 @@ import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.entity.ItemSpawnEvent;
 import org.bukkit.event.entity.ExplosionPrimeEvent;
 import org.bukkit.event.entity.ProjectileHitEvent;
+import org.bukkit.event.inventory.CraftItemEvent;
+import org.bukkit.event.inventory.PrepareItemCraftEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
@@ -56,6 +58,31 @@ public class BedWarsListener implements Listener {
 
     public BedWarsListener(BedWarsGame game) {
         this.game = game;
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onPrepareItemCraft(PrepareItemCraftEvent event) {
+        Player player = event.getInventory().getHolder() instanceof Player holder ? holder : null;
+        if (player == null && !event.getInventory().getViewers().isEmpty()
+                && event.getInventory().getViewers().get(0) instanceof Player viewer) {
+            player = viewer;
+        }
+        if (player != null && shouldBlockCrafting(player)) {
+            event.getInventory().setResult(new ItemStack(Material.AIR));
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onCraftItem(CraftItemEvent event) {
+        if (event.getWhoClicked() instanceof Player player && shouldBlockCrafting(player)) {
+            event.setCancelled(true);
+        }
+    }
+
+    private boolean shouldBlockCrafting(Player player) {
+        GameContext<Player, Location, World, Material, ItemStack, Sound, Block, Entity> context =
+                game.getContext(player);
+        return context != null && context.isPlayerPlaying(player) && context.getPhase() == GamePhase.PLAYING;
     }
 
     @EventHandler
