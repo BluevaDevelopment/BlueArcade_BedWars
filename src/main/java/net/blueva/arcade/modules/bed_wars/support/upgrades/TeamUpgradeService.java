@@ -294,10 +294,10 @@ public class TeamUpgradeService {
                     String genType = genData[0].toLowerCase();
                     double multiplier = Double.parseDouble(genData[1]);
                     switch (genType) {
-                        case "iron" -> state.setSpawnerMultiplier(teamId, SpawnerType.IRON, multiplier);
-                        case "gold" -> state.setSpawnerMultiplier(teamId, SpawnerType.GOLD, multiplier);
-                        case "diamond" -> state.setSpawnerMultiplier(teamId, SpawnerType.DIAMOND, multiplier);
-                        case "emerald" -> state.setSpawnerMultiplier(teamId, SpawnerType.EMERALD, multiplier);
+                        case "iron" -> game.getSpawnerService().upgradeTeamGenerator(state, teamId, SpawnerType.IRON, multiplier);
+                        case "gold" -> game.getSpawnerService().upgradeTeamGenerator(state, teamId, SpawnerType.GOLD, multiplier);
+                        case "diamond" -> game.getSpawnerService().upgradeTeamGenerator(state, teamId, SpawnerType.DIAMOND, multiplier);
+                        case "emerald" -> game.getSpawnerService().upgradeTeamGenerator(state, teamId, SpawnerType.EMERALD, multiplier);
                     }
                 }
             }

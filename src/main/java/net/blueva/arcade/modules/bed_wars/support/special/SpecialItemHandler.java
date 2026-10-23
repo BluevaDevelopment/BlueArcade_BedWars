@@ -9,6 +9,7 @@ import net.blueva.foundation.entities.Entities;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Sound;
+import net.blueva.foundation.sounds.Sounds;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Entity;
@@ -21,6 +22,7 @@ import org.bukkit.event.block.Action;
 import org.bukkit.event.entity.ProjectileHitEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.util.Vector;
 
@@ -122,7 +124,7 @@ public class SpecialItemHandler {
         fireball.setShooter(player);
         trackedFireballs.add(fireball.getUniqueId());
 
-        consumeOneItem(player);
+        consumeOneItem(player, event);
         Sound launchSound = parseSound(moduleConfig.getString("special_items.fireball.launch_sound", "ENTITY_GHAST_SHOOT"), Sound.ENTITY_GHAST_SHOOT);
         float volume = (float) moduleConfig.getDouble("special_items.fireball.launch_volume", 1.0);
         float pitch = (float) moduleConfig.getDouble("special_items.fireball.launch_pitch", 1.0);
@@ -144,13 +146,16 @@ public class SpecialItemHandler {
 
 
         net.blueva.arcade.modules.bed_wars.state.ArenaState state = game.getArenaState(context);
+        ExplosionProtection protection = new ExplosionProtection(moduleConfig, "fireball");
         int radius = (int) Math.ceil(explosionSize);
         for (int dx = -radius; dx <= radius; dx++) {
             for (int dy = -radius; dy <= radius; dy++) {
                 for (int dz = -radius; dz <= radius; dz++) {
                     if (dx * dx + dy * dy + dz * dz > radius * radius) continue;
                     Block b = world.getBlockAt(loc.getBlockX() + dx, loc.getBlockY() + dy, loc.getBlockZ() + dz);
-                    if (b.getType() != org.bukkit.Material.AIR && state != null && state.isPlayerPlacedBlock(b.getLocation())) {
+                    if (b.getType() != Material.AIR && !protection.protects(b.getType().name())
+                            && state != null && state.isPlayerPlacedBlock(b.getLocation())
+                            && !protection.shields(loc, b.getLocation())) {
                         b.setType(org.bukkit.Material.AIR);
                         state.untrackPlacedBlock(b.getLocation());
                     }
@@ -206,7 +211,7 @@ public class SpecialItemHandler {
         if (tnt == null) return;
         tnt.setFuseTicks(moduleConfig.getInt("special_items.tnt.fuse_ticks", 40));
 
-        consumeOneItem(player);
+        consumeOneItem(player, event);
     }
 
     private void handleBridgeEgg(Player player, GameContext<Player, Location, World, Material, ItemStack, Sound, Block, Entity> context, PlayerInteractEvent event) {
@@ -222,14 +227,14 @@ public class SpecialItemHandler {
         egg.setCustomName(SPECIAL_BRIDGE_EGG);
         egg.setCustomNameVisible(false);
 
-        consumeOneItem(player);
+        consumeOneItem(player, event);
     }
 
     private void handleMagicMilk(Player player, GameContext<Player, Location, World, Material, ItemStack, Sound, Block, Entity> context, PlayerInteractEvent event) {
         if (event.getAction() != Action.RIGHT_CLICK_AIR && event.getAction() != Action.RIGHT_CLICK_BLOCK) return;
 
         event.setCancelled(true);
-        consumeOneItem(player);
+        consumeOneItem(player, event);
         int seconds = moduleConfig.getInt("special_items.magic_milk.trap_immunity_seconds", 30);
         String message = moduleConfig.getTranslation(player, "messages.special_items.magic_milk_used");
         context.getMessagesAPI().sendRaw(player, message.replace("{seconds}", String.valueOf(seconds)));
@@ -248,7 +253,7 @@ public class SpecialItemHandler {
         snowball.setCustomName(SPECIAL_BEDBUG);
         snowball.setCustomNameVisible(false);
 
-        consumeOneItem(player);
+        consumeOneItem(player, event);
     }
 
     private void handleDreamDefender(Player player, GameContext<Player, Location, World, Material, ItemStack, Sound, Block, Entity> context, PlayerInteractEvent event) {
@@ -261,7 +266,7 @@ public class SpecialItemHandler {
         golem.setCustomName(moduleConfig.getString("special_items.dream_defender.name", "Dream Defender"));
         golem.setCustomNameVisible(moduleConfig.getBoolean("special_items.dream_defender.name_visible", true));
 
-        consumeOneItem(player);
+        consumeOneItem(player, event);
     }
 
     private void handleSponge(Player player, GameContext<Player, Location, World, Material, ItemStack, Sound, Block, Entity> context, PlayerInteractEvent event) {
@@ -280,7 +285,7 @@ public class SpecialItemHandler {
                 }
             }
         }
-        consumeOneItem(player);
+        consumeOneItem(player, event);
     }
 
     private void handleTower(Player player, GameContext<Player, Location, World, Material, ItemStack, Sound, Block, Entity> context, PlayerInteractEvent event) {
@@ -296,7 +301,7 @@ public class SpecialItemHandler {
                 game.trackPlacedBlock(context, b.getLocation());
             }
         }
-        consumeOneItem(player);
+        consumeOneItem(player, event);
     }
 
     private void handleConfiguredSpecial(Player player,
@@ -316,7 +321,7 @@ public class SpecialItemHandler {
             runConfiguredSpecialAction(player, context, special, rawAction);
         }
         if (moduleConfig.getBooleanFrom("menus/java/bed_wars_shop.yml", basePath + ".consume", true)) {
-            consumeOneItem(player);
+            consumeOneItem(player, event);
         }
     }
 
@@ -462,12 +467,19 @@ public class SpecialItemHandler {
         }
     }
 
-    private void consumeOneItem(Player player) {
-        ItemStack hand = player.getInventory().getItemInMainHand();
-        if (hand.getAmount() > 1) {
-            hand.setAmount(hand.getAmount() - 1);
+    private void consumeOneItem(Player player, PlayerInteractEvent event) {
+        boolean offHand = event.getHand() == EquipmentSlot.OFF_HAND;
+        ItemStack item = offHand ? player.getInventory().getItemInOffHand() : player.getInventory().getItemInMainHand();
+        if (item.getType() == Material.AIR) return;
+        if (item.getAmount() > 1) {
+            item.setAmount(item.getAmount() - 1);
         } else {
-            player.getInventory().setItemInMainHand(null);
+            item = null;
+        }
+        if (offHand) {
+            player.getInventory().setItemInOffHand(item);
+        } else {
+            player.getInventory().setItemInMainHand(item);
         }
     }
 
@@ -511,10 +523,7 @@ public class SpecialItemHandler {
         if (name == null || name.isBlank()) {
             return fallback;
         }
-        try {
-            return Sound.valueOf(name.trim().toUpperCase(Locale.ROOT));
-        } catch (IllegalArgumentException exception) {
-            return fallback;
-        }
+        Sound sound = Sounds.match(name);
+        return sound != null ? sound : fallback;
     }
 }

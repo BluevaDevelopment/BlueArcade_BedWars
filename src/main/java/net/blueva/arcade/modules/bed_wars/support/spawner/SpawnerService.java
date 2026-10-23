@@ -148,6 +148,31 @@ public class SpawnerService {
         return events;
     }
 
+    public void upgradeTeamGenerator(ArenaState state, String teamId, SpawnerType type, double multiplier) {
+        state.setSpawnerMultiplier(teamId, type, multiplier);
+        if (teamId == null || type != SpawnerType.EMERALD) {
+            return;
+        }
+
+        List<SpawnerDefinition> definitions = new ArrayList<>(state.getSpawnerDefinitions());
+        for (SpawnerDefinition base : state.getSpawnerDefinitions()) {
+            if (base.getType() != SpawnerType.IRON || !teamId.equalsIgnoreCase(base.getTeamId())) {
+                continue;
+            }
+            boolean exists = definitions.stream().anyMatch(def -> def.getType() == SpawnerType.EMERALD
+                    && teamId.equalsIgnoreCase(def.getTeamId())
+                    && def.getLocation().getWorld() == base.getLocation().getWorld()
+                    && def.getLocation().getBlockX() == base.getLocation().getBlockX()
+                    && def.getLocation().getBlockY() == base.getLocation().getBlockY()
+                    && def.getLocation().getBlockZ() == base.getLocation().getBlockZ());
+            if (!exists) {
+                definitions.add(new SpawnerDefinition("forge-emerald-" + base.getKey(), SpawnerType.EMERALD,
+                        base.getLocation().clone(), getDefaultInterval(SpawnerType.EMERALD), false, teamId));
+            }
+        }
+        state.setSpawnerDefinitions(definitions);
+    }
+
     public void spawnResources(GameContext<Player, Location, World, Material, ItemStack, Sound, Block, Entity> context,
                                ArenaState state) {
         if (state == null || state.isEnded()) {

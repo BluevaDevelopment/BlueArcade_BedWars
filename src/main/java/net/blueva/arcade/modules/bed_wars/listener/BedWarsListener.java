@@ -7,6 +7,7 @@ import net.blueva.arcade.api.team.TeamsAPI;
 import net.blueva.arcade.modules.bed_wars.game.BedWarsGame;
 import net.blueva.arcade.modules.bed_wars.state.ArenaState;
 import net.blueva.arcade.modules.bed_wars.support.bed.BedDefinition;
+import net.blueva.arcade.modules.bed_wars.support.special.ExplosionProtection;
 import net.blueva.arcade.modules.bed_wars.support.npc.ShopNpcDefinition;
 import net.blueva.arcade.modules.bed_wars.support.npc.ShopNpcType;
 import org.bukkit.Bukkit;
@@ -485,10 +486,13 @@ public class BedWarsListener implements Listener {
             return;
         }
 
+        ExplosionProtection protection = new ExplosionProtection(game.getModuleConfig(), "tnt");
         event.blockList().removeIf(block -> {
             Location blockLoc = block.getLocation();
             boolean breakable = state.isPlayerPlacedBlock(blockLoc)
-                    && game.getBedService().findBedAtLocation(state, blockLoc) == null;
+                    && game.getBedService().findBedAtLocation(state, blockLoc) == null
+                    && !protection.protects(block.getType().name())
+                    && !protection.shields(event.getLocation(), blockLoc);
             if (breakable) {
                 state.untrackPlacedBlock(blockLoc);
             }

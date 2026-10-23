@@ -18,6 +18,7 @@ import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.inventory.meta.LeatherArmorMeta;
 
 import java.util.List;
+import java.util.ArrayList;
 
 public class PlayerLoadoutService {
 
@@ -28,14 +29,16 @@ public class PlayerLoadoutService {
 
     public void giveStartingItems(GameContext<Player, Location, World, Material, ItemStack, Sound, Block, Entity> context,
                                   Player player) {
-        TeamLoadout teamLoadout = resolveTeamLoadout(context, player);
-        List<String> startingItems;
-        if (teamLoadout != null) {
-            startingItems = teamLoadout.items();
-        } else {
-            startingItems = moduleConfig.getStringList("items.starting_items");
+        List<String> items = new ArrayList<>();
+        List<String> commonItems = moduleConfig.getStringList("items.starting_items");
+        if (commonItems != null) {
+            items.addAll(commonItems);
         }
-        giveItems(player, startingItems, null);
+        TeamLoadout teamLoadout = resolveTeamLoadout(context, player);
+        if (teamLoadout != null) {
+            items.addAll(teamLoadout.items());
+        }
+        giveItems(player, items, null);
     }
 
     public void applyStartingEffects(Player player) {
@@ -96,6 +99,7 @@ public class PlayerLoadoutService {
         }
 
         PlayerInventory inventory = player.getInventory();
+        List<ItemStack> unslottedItems = new ArrayList<>();
         for (String itemString : items) {
             try {
                 String[] parts = itemString.split(":");
@@ -121,11 +125,14 @@ public class PlayerLoadoutService {
                     } else if (slot >= 0 && slot < 36) {
                         inventory.setItem(slot, item);
                     } else {
-                        inventory.addItem(item);
+                        unslottedItems.add(item);
                     }
                 }
             } catch (Exception ignored) {
             }
+        }
+        for (ItemStack item : unslottedItems) {
+            inventory.addItem(item);
         }
     }
 

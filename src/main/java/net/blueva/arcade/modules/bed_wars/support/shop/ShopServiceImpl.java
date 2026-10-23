@@ -26,6 +26,7 @@ import org.bukkit.DyeColor;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Sound;
+import net.blueva.foundation.sounds.Sounds;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.enchantments.Enchantment;
@@ -1112,7 +1113,8 @@ final class ShopServiceImpl {
       return;
     }
     try {
-      Sound sound = Sound.valueOf(parts[0].trim().toUpperCase(Locale.ROOT));
+      Sound sound = Sounds.match(parts[0]);
+      if (sound == null) return;
       float volume = parts.length > 1 ? Float.parseFloat(parts[1]) : 1.0F;
       float pitch = parts.length > 2 ? Float.parseFloat(parts[2]) : 1.0F;
       player.playSound(player.getLocation(), sound, volume, pitch);
